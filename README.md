@@ -169,16 +169,12 @@ Elle güncellemek için:
   çalıştırın veya `winget install DenoLand.Deno` komutuyla Deno'yu kurup
   uygulamayı yeniden başlatın. Uygulama Deno ile yt-dlp'nin önerdiği
   `ejs:github` çözücüsünü etkinleştirir.
-- **“Sign in to confirm you're not a bot” / bot doğrulaması:** YouTube, yt-dlp
-  isteklerini zaman zaman oturum isteyerek engeller. Chrome ile kullanmak için
-  yeni bir Gizli pencere açın, o pencerede YouTube'a giriş yapın, **Get
-  cookies.txt LOCALLY** uzantısına Gizli mod izni vererek `cookies.txt` dışa
-  aktarın; ardından Gizli pencereyi kapatıp uygulamada yeni dosyayı seçin.
-  Normal Chrome profiline doğrudan erişim, yeni Windows çerez korumasında
-  `Failed to decrypt with DPAPI` hatasına yol açabilir. YouTube çerezleri
-  döndürdüğünde dosyanın ara sıra yeniden dışa aktarılması gerekir. Ayrıntılar
-  için [yt-dlp wiki](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)
-  yönergelerine bakın.
+- **“Sign in to confirm you're not a bot” / bot doğrulaması:** Uygulama herkese
+  açık videolarda önce çerez kullanmadan çalışır. Böylece aynı `cookies.txt`
+  dosyası her videoda tüketilmez. Çerez yalnızca gerçekten oturum gerektiğinde
+  yedek olarak kullanılır ve `web_creator` istemcisi dışlanır. Gizli mod
+  gerekmez; gerekirse normal Chrome penceresinden Get cookies.txt LOCALLY ile
+  yeni bir dosya seçin.
 - **FFmpeg bulunamadı:** `bin\ffmpeg.exe` ekleyin veya FFmpeg `bin` klasörünü
   PATH'e ekleyip uygulamayı yeniden başlatın.
 - **Video bulunamadı / özel video:** Bağlantıyı ve erişim izninizi denetleyin.

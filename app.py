@@ -141,9 +141,9 @@ class YouTubeDownloaderApp:
         ttk.Label(
             auth_frame,
             text=(
-                "Chrome kullanımı: Gizli pencerede YouTube'a giriş yapıp Get cookies.txt "
-                "LOCALLY ile dışa aktarın, Gizli pencereyi kapatın ve dosyayı seçin. "
-                "cookies.txt varsa tarayıcı seçimine göre önceliklidir."
+                "Herkese açık videolar çerez kullanmadan indirilir. cookies.txt yalnızca "
+                "gerekirse yedek olarak kullanılır; böylece aynı dosya her videoda "
+                "yenilenmek zorunda kalmaz."
             ),
             foreground="#555555",
             wraplength=650,

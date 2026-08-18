@@ -4,8 +4,9 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from downloader import store_extract_cache, take_extract_cache
 from utils import ValidationError, friendly_error, parse_time, sanitize_filename
-from ytdlp_config import validate_cookie_file
+from ytdlp_config import validate_cookie_file, youtube_client_extractor_args
 
 
 class ParseTimeTests(unittest.TestCase):
@@ -43,7 +44,6 @@ class FriendlyErrorTests(unittest.TestCase):
     def test_dpapi_cookie_error_has_actionable_message(self) -> None:
         message = friendly_error(RuntimeError("Failed to decrypt with DPAPI"))
         self.assertIn("DPAPI", message)
-        self.assertIn("Firefox", message)
         self.assertIn("cookies.txt", message)
 
 
@@ -68,6 +68,27 @@ class CookieFileTests(unittest.TestCase):
                 encoding="utf-8",
             )
             validate_cookie_file(cookie_file)
+
+
+class ExtractCacheTests(unittest.TestCase):
+    def test_store_and_take_once(self) -> None:
+        url = "https://www.youtube.com/watch?v=cachetest"
+        store_extract_cache(url, {"id": "cachetest", "_type": "video"}, True)
+        data, used_auth = take_extract_cache(url)
+        self.assertEqual(data["id"], "cachetest")
+        self.assertTrue(used_auth)
+        missing, missing_auth = take_extract_cache(url)
+        self.assertIsNone(missing)
+        self.assertFalse(missing_auth)
+
+
+class YoutubeClientTests(unittest.TestCase):
+    def test_cookie_options_exclude_web_creator(self) -> None:
+        clients = youtube_client_extractor_args()["extractor_args"]["youtube"][
+            "player_client"
+        ]
+        self.assertIn("default", clients)
+        self.assertIn("-web_creator", clients)
 
 
 if __name__ == "__main__":

@@ -179,9 +179,8 @@ def friendly_error(error: BaseException) -> str:
     if "failed to decrypt with dpapi" in lowered or "failed to load cookies" in lowered:
         return (
             "Edge/Chrome çerezleri Windows tarafından çözülemedi (DPAPI). "
-            "Bu tarayıcıların yeni çerez koruması yt-dlp erişimini engelleyebilir. "
-            "YouTube oturumu bölümünde Firefox'u seçin veya geçerli bir "
-            "cookies.txt dosyası ekleyin. Edge/Chrome seçimini kullanmayın."
+            "Tarayıcı oturumu yerine Get cookies.txt LOCALLY ile dışa aktarılmış "
+            "geçerli bir cookies.txt dosyası seçin. Edge/Chrome seçimini kullanmayın."
         )
     if (
         getattr(error, "errno", None) == 28
@@ -194,10 +193,9 @@ def friendly_error(error: BaseException) -> str:
         return "Bu video özel; erişim izni olmadan indirilemez."
     if "sign in to confirm" in lowered and "bot" in lowered:
         return (
-            "YouTube mevcut oturum çerezlerini artık kabul etmiyor. Chrome'da "
-            "yeni bir Gizli pencere açıp YouTube'a giriş yapın; Get cookies.txt "
-            "LOCALLY uzantısıyla yeni cookies.txt dışa aktarın. Gizli pencereyi "
-            "kapatın ve uygulamada yeni dosyayı seçin."
+            "YouTube oturum çerezlerini artık kabul etmiyor. Uygulama herkese açık "
+            "videolarda çerez kullanmadan devam etmeyi dener. Gerekirse normal "
+            "Chrome penceresinden Get cookies.txt LOCALLY ile yeni bir dosya seçin."
         )
     if "cookies-from-browser" in lowered or "cookies for the authentication" in lowered:
         return (
@@ -212,6 +210,12 @@ def friendly_error(error: BaseException) -> str:
         return "Geçersiz veya desteklenmeyen bir YouTube bağlantısı."
     if "requested format is not available" in lowered or "format" in lowered and "not available" in lowered:
         return "Seçilen kaliteye uygun bir video formatı bulunamadı."
+    if "http error 403" in lowered or "403: forbidden" in lowered:
+        return (
+            "YouTube medya erişimini reddetti (HTTP 403). Uygulama herkese açık "
+            "videolarda çerez kullanmadan yeniden deneyecek şekilde güncellendi; "
+            "uygulamayı kapatıp run.bat ile tekrar açın."
+        )
     if "unable to download webpage" in lowered or "network" in lowered or "timed out" in lowered:
         return "İnternet bağlantısı kurulamadı. Bağlantınızı kontrol edin."
     if "video unavailable" in lowered or "not found" in lowered:

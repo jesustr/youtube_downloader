@@ -5,6 +5,7 @@ import os
 import shutil
 import tempfile
 import threading
+from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -24,12 +25,29 @@ from utils import (
 from ytdlp_config import (
     apply_auth_to_options,
     apply_javascript_options,
+    has_auth_config,
     require_javascript_runtime,
+    youtube_client_extractor_args,
 )
 
 
 LOGGER = logging.getLogger(__name__)
 EventCallback = Callable[[str, dict[str, Any]], None]
+_EXTRACT_CACHE: dict[str, tuple[dict[str, Any], bool]] = {}
+
+
+def store_extract_cache(url: str, data: dict[str, Any], used_auth: bool) -> None:
+    """Bilgi getirme sonucunu indirme için saklar; ikinci YouTube oturumunu önler."""
+    _EXTRACT_CACHE[url.strip()] = (deepcopy(data), used_auth)
+
+
+def take_extract_cache(url: str) -> tuple[dict[str, Any] | None, bool]:
+    """Saklanan extract sonucunu bir kez alır ve önbellekten siler."""
+    cached = _EXTRACT_CACHE.pop(url.strip(), None)
+    if cached is None:
+        return None, False
+    data, used_auth = cached
+    return deepcopy(data), used_auth
 
 
 @dataclass(frozen=True)
@@ -90,10 +108,23 @@ def fetch_video_info(url: str) -> VideoInfo:
         "socket_timeout": 20,
         "retries": 3,
     }
-    options.update(apply_auth_to_options())
+    options.update(youtube_client_extractor_args())
     options.update(apply_javascript_options())
-    with yt_dlp.YoutubeDL(options) as ydl:
-        data = ydl.extract_info(url.strip(), download=False)
+    used_auth = False
+    try:
+        with yt_dlp.YoutubeDL(options) as ydl:
+            data = ydl.extract_info(url.strip(), download=False)
+    except yt_dlp.utils.DownloadError as anonymous_error:
+        if not has_auth_config():
+            raise
+        LOGGER.info("Çerezsiz bilgi isteği başarısız; oturum bilgisiyle yeniden deneniyor.")
+        authenticated_options = {**options, **apply_auth_to_options()}
+        try:
+            with yt_dlp.YoutubeDL(authenticated_options) as ydl:
+                data = ydl.extract_info(url.strip(), download=False)
+            used_auth = True
+        except BaseException as authenticated_error:
+            raise authenticated_error from anonymous_error
     if not data:
         raise RuntimeError("Video bilgileri alınamadı.")
     if data.get("_type") == "playlist":
@@ -101,6 +132,7 @@ def fetch_video_info(url: str) -> VideoInfo:
     duration = data.get("duration")
     if duration is None:
         raise RuntimeError("Videonun süresi belirlenemedi.")
+    store_extract_cache(url, data, used_auth)
     return VideoInfo(
         title=str(data.get("title") or "video"),
         duration=int(duration),
@@ -214,9 +246,9 @@ class DownloaderService:
                 request.url,
                 "bestaudio/best",
                 temporary_directory,
-                "audio",
+                "source",
                 0.0,
-                60.0,
+                70.0,
             )
             converted = temporary_directory / "source.mp3"
             self._emit("status", text="Ses MP3 biçimine dönüştürülüyor...")
@@ -224,34 +256,31 @@ class DownloaderService:
                 audio,
                 converted,
                 duration,
-                self._stage_callback(60.0, 15.0),
+                self._stage_callback(70.0, 20.0),
             )
             return converted
 
-        video = self._download_stream(
+        self._emit("status", text="Video ve ses tek seferde indiriliyor...")
+        source = self._download_stream(
             request.url,
-            self._video_format_selector(request.quality),
+            self._combined_format_selector(request.quality),
             temporary_directory,
-            "video",
+            "source",
             0.0,
-            45.0,
+            90.0,
+            merge_output_format="mp4",
         )
-        audio = self._download_stream(
-            request.url,
-            "bestaudio/best",
-            temporary_directory,
-            "audio",
-            45.0,
-            25.0,
-        )
-        merged = temporary_directory / "source.mp4"
-        self._emit("status", text="Video ve ses FFmpeg ile birleştiriliyor...")
+        if source.suffix.lower() == ".mp4":
+            return source
+
+        merged = temporary_directory / "merged.mp4"
+        self._emit("status", text="Video MP4 biçimine dönüştürülüyor...")
         self.ffmpeg_runner.merge(
-            video,
-            audio,
+            source,
+            source,
             merged,
             duration,
-            self._stage_callback(70.0, 5.0),
+            self._stage_callback(90.0, 5.0),
         )
         return merged
 
@@ -263,27 +292,52 @@ class DownloaderService:
         prefix: str,
         progress_base: float,
         progress_span: float,
+        merge_output_format: str | None = None,
     ) -> Path:
         output_template = str(temporary_directory / f"{prefix}.%(ext)s")
-        options = self._base_options()
-        options.update(
-            {
-                "format": format_selector,
-                "outtmpl": output_template,
-                "progress_hooks": [self._progress_hook],
-                "overwrites": False,
-                "continuedl": True,
-            }
-        )
+        cached_info, cache_used_auth = take_extract_cache(url)
         self._progress_base = progress_base
         self._progress_span = progress_span
 
-        try:
-            with yt_dlp.YoutubeDL(options) as ydl:
-                ydl.download([url])
-        except yt_dlp.utils.DownloadError:
-            self._raise_if_cancelled()
-            raise
+        def build_options(include_auth: bool) -> dict[str, Any]:
+            options = self._base_options(include_auth=include_auth)
+            options.update(
+                {
+                    "format": format_selector,
+                    "outtmpl": output_template,
+                    "progress_hooks": [self._progress_hook],
+                    "overwrites": False,
+                    "continuedl": True,
+                }
+            )
+            if merge_output_format:
+                options["merge_output_format"] = merge_output_format
+            return options
+
+        if cache_used_auth:
+            try:
+                self._run_ytdlp_download(url, build_options(True), cached_info)
+            except yt_dlp.utils.DownloadError:
+                self._raise_if_cancelled()
+                LOGGER.info("Önbellekli oturumlu indirme başarısız; yeniden deneniyor.")
+                self._remove_stream_files(temporary_directory, prefix)
+                self._run_ytdlp_download(url, build_options(True), None)
+        else:
+            try:
+                self._run_ytdlp_download(url, build_options(False), cached_info)
+            except yt_dlp.utils.DownloadError as anonymous_error:
+                self._raise_if_cancelled()
+                if not has_auth_config():
+                    raise
+                LOGGER.info(
+                    "Çerezsiz medya isteği başarısız; oturum bilgisiyle yeniden deneniyor."
+                )
+                self._remove_stream_files(temporary_directory, prefix)
+                try:
+                    self._run_ytdlp_download(url, build_options(True), None)
+                except BaseException as authenticated_error:
+                    self._raise_if_cancelled()
+                    raise authenticated_error from anonymous_error
 
         self._raise_if_cancelled()
         candidates = [
@@ -297,7 +351,23 @@ class DownloaderService:
             raise RuntimeError("İndirilen çıktı dosyası bulunamadı.")
         return max(candidates, key=lambda path: path.stat().st_size)
 
-    def _base_options(self) -> dict[str, Any]:
+    def _run_ytdlp_download(
+        self,
+        url: str,
+        options: dict[str, Any],
+        cached_info: dict[str, Any] | None,
+    ) -> None:
+        """Mümkünse bilgi getirme sonucunu kullanarak medyayı indirir."""
+        with yt_dlp.YoutubeDL(options) as ydl:
+            if cached_info is not None:
+                try:
+                    ydl.process_ie_result(deepcopy(cached_info), download=True)
+                    return
+                except yt_dlp.utils.ReExtractInfo:
+                    LOGGER.info("Önbellekteki format bilgisi yenileniyor.")
+            ydl.download([url])
+
+    def _base_options(self, include_auth: bool = False) -> dict[str, Any]:
         options: dict[str, Any] = {
             "quiet": True,
             "no_warnings": False,
@@ -309,9 +379,29 @@ class DownloaderService:
             "retries": 3,
             "fragment_retries": 3,
         }
-        options.update(apply_auth_to_options())
+        options.update(youtube_client_extractor_args())
+        if include_auth:
+            options.update(apply_auth_to_options())
         options.update(apply_javascript_options())
         return options
+
+    @staticmethod
+    def _remove_stream_files(directory: Path, prefix: str) -> None:
+        """Başarısız denemenin aynı adlı geçici dosyalarını temizler."""
+        for path in directory.glob(f"{prefix}.*"):
+            if path.is_file():
+                path.unlink(missing_ok=True)
+
+    @staticmethod
+    def _combined_format_selector(quality: str) -> str:
+        if quality == "best":
+            return "bestvideo+bestaudio/best"
+        if quality in {"1080", "720", "480"}:
+            return (
+                f"bestvideo[height<={quality}]+bestaudio/"
+                f"best[height<={quality}]"
+            )
+        raise ValidationError("Bilinmeyen kalite seçimi.")
 
     @staticmethod
     def _video_format_selector(quality: str) -> str:

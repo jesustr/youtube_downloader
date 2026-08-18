@@ -73,15 +73,52 @@ def save_auth_config(config: YtdlpAuthConfig | None = None) -> None:
         LOGGER.exception("config.json yazılamadı.")
 
 
+def has_auth_config(config: YtdlpAuthConfig | None = None) -> bool:
+    """Kullanılabilecek bir çerez dosyası veya tarayıcı seçimi olup olmadığını döndürür."""
+    config = config or get_auth_config()
+    cookie_path = Path(config.cookie_file).expanduser() if config.cookie_file else None
+    return bool((cookie_path and cookie_path.is_file()) or (config.browser or "").strip())
+
+
+def session_cookie_path() -> Path:
+    return BASE_DIR / "cookies" / "session.txt"
+
+
+def prepare_session_cookie_file(source: Path) -> Path:
+    """Kullanıcı çerezini uygulamanın güncelleyebileceği yerel kopyaya taşır."""
+    destination = session_cookie_path()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if (
+        not destination.is_file()
+        or (
+            source.resolve() != destination.resolve()
+            and source.stat().st_mtime > destination.stat().st_mtime + 1
+        )
+    ):
+        shutil.copy2(source, destination)
+    return destination
+
+
+def youtube_client_extractor_args() -> dict[str, Any]:
+    """Çerezliyken 403 üreten web_creator istemcisini dışlar."""
+    return {
+        "extractor_args": {
+            "youtube": {
+                "player_client": ["default", "-web_creator"],
+            }
+        }
+    }
+
+
 def apply_auth_to_options(config: YtdlpAuthConfig | None = None) -> dict[str, Any]:
     """yt-dlp seçeneklerine çerez veya tarayıcı oturumu ekler."""
     config = config or get_auth_config()
-    options: dict[str, Any] = {}
+    options: dict[str, Any] = youtube_client_extractor_args()
 
     cookie_path = Path(config.cookie_file).expanduser() if config.cookie_file else None
     if cookie_path and cookie_path.is_file():
         validate_cookie_file(cookie_path)
-        options["cookiefile"] = str(cookie_path)
+        options["cookiefile"] = str(prepare_session_cookie_file(cookie_path))
         return options
 
     browser = (config.browser or "").strip().lower()
@@ -89,12 +126,6 @@ def apply_auth_to_options(config: YtdlpAuthConfig | None = None) -> dict[str, An
         options["cookiesfrombrowser"] = (browser,)
         return options
 
-    # Oturum yokken bazı videolarda yardımcı olabilir; bot engelinde asıl çözüm çerezdir.
-    options["extractor_args"] = {
-        "youtube": {
-            "player_client": ["android", "web"],
-        }
-    }
     return options
 
 
@@ -134,9 +165,9 @@ def validate_cookie_file(cookie_path: Path) -> None:
     if not cookie_names.intersection(primary_auth_names):
         raise ValidationError(
             "cookies.txt içinde normal YouTube giriş çerezleri eksik. "
-            "Chrome'da yeni bir Gizli pencere açın, YouTube'a o pencerede giriş yapın, "
-            "Get cookies.txt LOCALLY uzantısına Gizli mod izni verip çerezleri yeniden "
-            "dışa aktarın. Ardından Gizli pencereyi kapatın ve yeni dosyayı seçin."
+            "Normal Chrome penceresinde YouTube'a giriş yapın. Get cookies.txt LOCALLY "
+            "uzantısına youtube.com erişimi verip tüm YouTube çerezlerini yeniden "
+            "dışa aktarın ve yeni dosyayı seçin."
         )
 
 
