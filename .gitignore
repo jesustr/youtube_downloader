@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.py[cod]
+logs/*.log*
+temp/*
+downloads/*
+bin/*.exe
+cookies.txt
+**/cookies.txt
+cookies/
+
+!logs/.gitkeep
+!temp/.gitkeep
+!downloads/.gitkeep
+!bin/.gitkeep
+config.json
