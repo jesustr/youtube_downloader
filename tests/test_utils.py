@@ -6,7 +6,12 @@ from tempfile import TemporaryDirectory
 
 from downloader import store_extract_cache, take_extract_cache
 from utils import ValidationError, friendly_error, parse_time, sanitize_filename
-from ytdlp_config import validate_cookie_file, youtube_client_extractor_args
+from ytdlp_config import (
+    AUTH_PLAYER_CLIENTS,
+    PRIMARY_PLAYER_CLIENTS,
+    validate_cookie_file,
+    youtube_client_extractor_args,
+)
 
 
 class ParseTimeTests(unittest.TestCase):
@@ -83,12 +88,16 @@ class ExtractCacheTests(unittest.TestCase):
 
 
 class YoutubeClientTests(unittest.TestCase):
-    def test_cookie_options_exclude_web_creator(self) -> None:
+    def test_primary_client_uses_web_embedded(self) -> None:
         clients = youtube_client_extractor_args()["extractor_args"]["youtube"][
             "player_client"
         ]
-        self.assertIn("default", clients)
-        self.assertIn("-web_creator", clients)
+        self.assertEqual(clients, PRIMARY_PLAYER_CLIENTS)
+        self.assertIn("web_embedded", clients)
+
+    def test_auth_clients_exclude_android_vr(self) -> None:
+        self.assertIn("-android_vr", AUTH_PLAYER_CLIENTS)
+        self.assertIn("-web_creator", AUTH_PLAYER_CLIENTS)
 
 
 if __name__ == "__main__":

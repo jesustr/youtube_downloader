@@ -169,12 +169,15 @@ Elle güncellemek için:
   çalıştırın veya `winget install DenoLand.Deno` komutuyla Deno'yu kurup
   uygulamayı yeniden başlatın. Uygulama Deno ile yt-dlp'nin önerdiği
   `ejs:github` çözücüsünü etkinleştirir.
+- **HTTP 403 Forbidden:** YouTube'un varsayılan `android_vr` istemcisi medya
+  adreslerini reddedebilir. Uygulama herkese açık videolarda önce gömülü
+  (`web_embedded`) istemciyi çerezsiz kullanır; 403 üreten `android_vr` ve
+  `web_creator` istemcileri dışlanır.
 - **“Sign in to confirm you're not a bot” / bot doğrulaması:** Uygulama herkese
   açık videolarda önce çerez kullanmadan çalışır. Böylece aynı `cookies.txt`
   dosyası her videoda tüketilmez. Çerez yalnızca gerçekten oturum gerektiğinde
-  yedek olarak kullanılır ve `web_creator` istemcisi dışlanır. Gizli mod
-  gerekmez; gerekirse normal Chrome penceresinden Get cookies.txt LOCALLY ile
-  yeni bir dosya seçin.
+  yedek olarak kullanılır. Gizli mod gerekmez; gerekirse normal Chrome
+  penceresinden Get cookies.txt LOCALLY ile yeni bir dosya seçin.
 - **FFmpeg bulunamadı:** `bin\ffmpeg.exe` ekleyin veya FFmpeg `bin` klasörünü
   PATH'e ekleyip uygulamayı yeniden başlatın.
 - **Video bulunamadı / özel video:** Bağlantıyı ve erişim izninizi denetleyin.

@@ -99,21 +99,30 @@ def prepare_session_cookie_file(source: Path) -> Path:
     return destination
 
 
-def youtube_client_extractor_args() -> dict[str, Any]:
-    """Çerezliyken 403 üreten web_creator istemcisini dışlar."""
+# android_vr varsayılan istemcisi GVS 403 veriyor; web_embedded çerezsiz çalışır.
+PRIMARY_PLAYER_CLIENTS = ["web_embedded"]
+ANONYMOUS_FALLBACK_CLIENTS = ["web_safari"]
+AUTH_PLAYER_CLIENTS = ["default", "-android_vr", "-web_creator"]
+
+
+def youtube_client_extractor_args(clients: list[str] | None = None) -> dict[str, Any]:
+    """403 üreten android_vr / web_creator istemcilerini kullanmaz."""
     return {
         "extractor_args": {
             "youtube": {
-                "player_client": ["default", "-web_creator"],
+                "player_client": list(clients or PRIMARY_PLAYER_CLIENTS),
             }
         }
     }
 
 
-def apply_auth_to_options(config: YtdlpAuthConfig | None = None) -> dict[str, Any]:
+def apply_auth_to_options(
+    config: YtdlpAuthConfig | None = None,
+    clients: list[str] | None = None,
+) -> dict[str, Any]:
     """yt-dlp seçeneklerine çerez veya tarayıcı oturumu ekler."""
     config = config or get_auth_config()
-    options: dict[str, Any] = youtube_client_extractor_args()
+    options: dict[str, Any] = youtube_client_extractor_args(clients)
 
     cookie_path = Path(config.cookie_file).expanduser() if config.cookie_file else None
     if cookie_path and cookie_path.is_file():

@@ -212,8 +212,8 @@ def friendly_error(error: BaseException) -> str:
         return "Seçilen kaliteye uygun bir video formatı bulunamadı."
     if "http error 403" in lowered or "403: forbidden" in lowered:
         return (
-            "YouTube medya erişimini reddetti (HTTP 403). Uygulama herkese açık "
-            "videolarda çerez kullanmadan yeniden deneyecek şekilde güncellendi; "
+            "YouTube medya erişimini reddetti (HTTP 403). Uygulama gömülü "
+            "istemciyle çerez kullanmadan yeniden denenecek şekilde güncellendi; "
             "uygulamayı kapatıp run.bat ile tekrar açın."
         )
     if "unable to download webpage" in lowered or "network" in lowered or "timed out" in lowered:
