@@ -24,11 +24,10 @@ from utils import (
 )
 from ytdlp_config import (
     ANONYMOUS_FALLBACK_CLIENTS,
-    AUTH_PLAYER_CLIENTS,
-    PRIMARY_PLAYER_CLIENTS,
     apply_auth_to_options,
     apply_javascript_options,
     has_auth_config,
+    PRIMARY_PLAYER_CLIENTS,
     require_javascript_runtime,
     youtube_client_extractor_args,
 )
@@ -97,43 +96,48 @@ class _YtdlpLogger:
         LOGGER.error("yt-dlp: %s", message)
 
 
+def _client_attempts() -> list[tuple[bool, list[str]]]:
+    """Önce çerezsiz gömülü istemci, gerekirse aynı istemciyle çerez dener."""
+    attempts: list[tuple[bool, list[str]]] = [(False, PRIMARY_PLAYER_CLIENTS)]
+    if has_auth_config():
+        attempts.append((True, PRIMARY_PLAYER_CLIENTS))
+    attempts.append((False, ANONYMOUS_FALLBACK_CLIENTS))
+    if has_auth_config():
+        attempts.append((True, ANONYMOUS_FALLBACK_CLIENTS))
+    return attempts
+
+
 def fetch_video_info(url: str) -> VideoInfo:
     """FFmpeg gerektirmeden videonun başlık ve süre bilgisini getirir."""
     if not is_supported_youtube_url(url):
         raise ValidationError("Geçerli bir YouTube video bağlantısı girin.")
     require_javascript_runtime()
-    options: dict[str, Any] = {
-        "quiet": True,
-        "no_warnings": False,
-        "noplaylist": True,
-        "skip_download": True,
-        "logger": _YtdlpLogger(),
-        "socket_timeout": 20,
-        "retries": 3,
-    }
-    options.update(youtube_client_extractor_args(PRIMARY_PLAYER_CLIENTS))
-    options.update(apply_javascript_options())
-    try:
-        with yt_dlp.YoutubeDL(options) as ydl:
-            data = ydl.extract_info(url.strip(), download=False)
-    except yt_dlp.utils.DownloadError as primary_error:
-        fallback_options = {**options, **youtube_client_extractor_args(ANONYMOUS_FALLBACK_CLIENTS)}
+    last_error: BaseException | None = None
+    data: dict[str, Any] | None = None
+    for include_auth, clients in _client_attempts():
+        options: dict[str, Any] = {
+            "quiet": True,
+            "no_warnings": False,
+            "noplaylist": True,
+            "skip_download": True,
+            "logger": _YtdlpLogger(),
+            "socket_timeout": 20,
+            "retries": 3,
+        }
+        options.update(youtube_client_extractor_args(clients))
+        if include_auth:
+            LOGGER.info("Bilgi isteği oturum bilgisiyle yeniden deneniyor.")
+            options.update(apply_auth_to_options(clients=clients))
+        options.update(apply_javascript_options())
         try:
-            with yt_dlp.YoutubeDL(fallback_options) as ydl:
+            with yt_dlp.YoutubeDL(options) as ydl:
                 data = ydl.extract_info(url.strip(), download=False)
-        except yt_dlp.utils.DownloadError:
-            if not has_auth_config():
-                raise primary_error
-            LOGGER.info("Çerezsiz bilgi isteği başarısız; oturum bilgisiyle yeniden deneniyor.")
-            authenticated_options = {
-                **options,
-                **apply_auth_to_options(clients=AUTH_PLAYER_CLIENTS),
-            }
-            try:
-                with yt_dlp.YoutubeDL(authenticated_options) as ydl:
-                    data = ydl.extract_info(url.strip(), download=False)
-            except BaseException as authenticated_error:
-                raise authenticated_error from primary_error
+            last_error = None
+            break
+        except yt_dlp.utils.DownloadError as error:
+            last_error = error
+    if last_error is not None:
+        raise last_error
     if not data:
         raise RuntimeError("Video bilgileri alınamadı.")
     if data.get("_type") == "playlist":
@@ -323,11 +327,21 @@ class DownloaderService:
 
         attempts: list[tuple[bool, list[str], str]] = [
             (False, PRIMARY_PLAYER_CLIENTS, "Gömülü istemciyle indiriliyor..."),
-            (False, ANONYMOUS_FALLBACK_CLIENTS, "Yedek istemciyle yeniden deneniyor..."),
         ]
         if has_auth_config():
             attempts.append(
-                (True, AUTH_PLAYER_CLIENTS, "Oturum bilgisiyle yeniden deneniyor...")
+                (True, PRIMARY_PLAYER_CLIENTS, "Oturum bilgisiyle yeniden deneniyor...")
+            )
+        attempts.append(
+            (False, ANONYMOUS_FALLBACK_CLIENTS, "Yedek istemciyle yeniden deneniyor...")
+        )
+        if has_auth_config():
+            attempts.append(
+                (
+                    True,
+                    ANONYMOUS_FALLBACK_CLIENTS,
+                    "Yedek istemci oturum bilgisiyle deneniyor...",
+                )
             )
 
         last_error: BaseException | None = None

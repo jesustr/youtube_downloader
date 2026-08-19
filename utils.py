@@ -193,9 +193,14 @@ def friendly_error(error: BaseException) -> str:
         return "Bu video özel; erişim izni olmadan indirilemez."
     if "sign in to confirm" in lowered and "bot" in lowered:
         return (
-            "YouTube oturum çerezlerini artık kabul etmiyor. Uygulama herkese açık "
-            "videolarda çerez kullanmadan devam etmeyi dener. Gerekirse normal "
-            "Chrome penceresinden Get cookies.txt LOCALLY ile yeni bir dosya seçin."
+            "YouTube bot doğrulaması istedi. cookies.txt seçiliyse uygulama "
+            "aynı gömülü istemciyle oturumu kullanır. Hâlâ olmazsa normal "
+            "Chrome penceresinden Get cookies.txt LOCALLY ile yeni dosya seçin."
+        )
+    if "the page needs to be reloaded" in lowered:
+        return (
+            "YouTube oturumu geçersiz veya bu istemciyle uyumsuz. "
+            "Normal Chrome penceresinden cookies.txt dosyasını yeniden dışa aktarın."
         )
     if "cookies-from-browser" in lowered or "cookies for the authentication" in lowered:
         return (

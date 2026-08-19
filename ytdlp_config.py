@@ -100,9 +100,10 @@ def prepare_session_cookie_file(source: Path) -> Path:
 
 
 # android_vr varsayılan istemcisi GVS 403 veriyor; web_embedded çerezsiz çalışır.
+# Çerezliyken default/tv_downgraded "page needs to be reloaded" üretir.
 PRIMARY_PLAYER_CLIENTS = ["web_embedded"]
 ANONYMOUS_FALLBACK_CLIENTS = ["web_safari"]
-AUTH_PLAYER_CLIENTS = ["default", "-android_vr", "-web_creator"]
+AUTH_PLAYER_CLIENTS = ["web_embedded", "web_safari"]
 
 
 def youtube_client_extractor_args(clients: list[str] | None = None) -> dict[str, Any]:

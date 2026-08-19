@@ -51,6 +51,16 @@ class FriendlyErrorTests(unittest.TestCase):
         self.assertIn("DPAPI", message)
         self.assertIn("cookies.txt", message)
 
+    def test_bot_check_mentions_cookie_file(self) -> None:
+        message = friendly_error(
+            RuntimeError("Sign in to confirm you're not a bot")
+        )
+        self.assertIn("cookies.txt", message)
+
+    def test_reload_page_error_mentions_cookies(self) -> None:
+        message = friendly_error(RuntimeError("The page needs to be reloaded."))
+        self.assertIn("cookies.txt", message)
+
 
 class CookieFileTests(unittest.TestCase):
     def test_rejects_third_party_only_cookie_export(self) -> None:
@@ -95,9 +105,9 @@ class YoutubeClientTests(unittest.TestCase):
         self.assertEqual(clients, PRIMARY_PLAYER_CLIENTS)
         self.assertIn("web_embedded", clients)
 
-    def test_auth_clients_exclude_android_vr(self) -> None:
-        self.assertIn("-android_vr", AUTH_PLAYER_CLIENTS)
-        self.assertIn("-web_creator", AUTH_PLAYER_CLIENTS)
+    def test_auth_clients_use_embedded_not_tv_default(self) -> None:
+        self.assertIn("web_embedded", AUTH_PLAYER_CLIENTS)
+        self.assertNotIn("default", AUTH_PLAYER_CLIENTS)
 
 
 if __name__ == "__main__":
