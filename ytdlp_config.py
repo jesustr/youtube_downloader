@@ -104,6 +104,9 @@ def prepare_session_cookie_file(source: Path) -> Path:
 PRIMARY_PLAYER_CLIENTS = ["web_embedded"]
 ANONYMOUS_FALLBACK_CLIENTS = ["web_safari"]
 AUTH_PLAYER_CLIENTS = ["web_embedded", "web_safari"]
+# yt-dlp'nin kendi güncel istemci seti; SABR yüksek kalite akışları sakladığında
+# genellikle tam format listesini döndürür. Çerezsiz kullanılır.
+DEFAULT_CLIENTS = ["default"]
 
 
 def youtube_client_extractor_args(clients: list[str] | None = None) -> dict[str, Any]:

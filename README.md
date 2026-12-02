@@ -13,6 +13,7 @@ zaman aralığını MP4 olarak indirebilir; yalnızca ses seçeneğinde MP3 üre
 
 - Video başlığı ve süresini indirmeden alma
 - En iyi, 1080p, 720p ve 480p kalite seçenekleri
+- Kurgu programları ve eski cihazlar için "Uyumlu" kalite (H.264, HDR olmadan, en fazla 1080p)
 - En iyi ses akışını MP3'e dönüştürme
 - Tam video veya doğrulanmış başlangıç/bitiş aralığı
 - Hızlı (stream copy) ve hassas (H.264/AAC) kesim
@@ -114,9 +115,10 @@ değerlerini girin. Desteklenen örnekler:
 - `00:01:30`
 - `1:20:15`
 
-Bitiş başlangıçtan büyük ve video süresinden küçük/eşit olmalıdır. Uygulama,
-farklı YouTube formatlarında tutarlı sonuç almak için seçilen kaliteyi geçici
-klasöre indirir, ardından FFmpeg ile istenen aralığı oluşturur. Başarılı veya
+Bitiş başlangıçtan büyük ve video süresinden küçük/eşit olmalıdır. Aralık videonun
+%90'ından kısaysa uygulama yalnızca o bölümün baytlarını indirir (uzun videolardan
+kısa kesit almak çok daha hızlıdır) ve FFmpeg ile keser. Bu yapılamazsa veya aralık
+videonun neredeyse tamamıysa, video geçici klasöre tam indirilir ve sonra kesilir. Başarılı veya
 iptal edilmiş işlemlerin geçici dosyaları temizlenir. Başarısız işlemde kurtarma
 ve inceleme amacıyla geçici klasörün yolu hata mesajında gösterilir.
 

@@ -42,6 +42,7 @@ from utils import (
 LOGGER = logging.getLogger(__name__)
 QUALITY_VALUES = {
     "En iyi kalite": "best",
+    "Uyumlu — H.264, HDR'sız (kurgu için)": "compat",
     "1080p": "1080",
     "720p": "720",
     "480p": "480",
@@ -170,7 +171,7 @@ class YouTubeDownloaderApp:
             textvariable=self.quality_var,
             values=list(QUALITY_VALUES),
             state="readonly",
-            width=25,
+            width=38,
         )
         self.quality_combo.grid(row=0, column=1, sticky="w", padx=(10, 0))
 
@@ -279,15 +280,23 @@ class YouTubeDownloaderApp:
         if not is_supported_youtube_url(url):
             messagebox.showerror(APP_NAME, "Geçerli bir YouTube video bağlantısı girin.")
             return
-        self._set_busy(True, cancellable=False)
+        self._set_busy(True, cancellable=self.service is not None)
         self.status_var.set("Video bilgileri alınıyor...")
+        self.detail_var.set("YouTube adresine bağlanılıyor...")
+        if self.service:
+            self.service.prepare_operation()
         threading.Thread(
             target=self._fetch_info_worker, args=(url,), daemon=True
         ).start()
 
     def _fetch_info_worker(self, url: str) -> None:
         try:
-            info = fetch_video_info(url)
+            cancel_event = self.service.cancel_event if self.service else None
+            info = fetch_video_info(
+                url,
+                cancel_event=cancel_event,
+                status_callback=lambda text: self.events.put(("status", {"text": text})),
+            )
             self.events.put(("video_info", {"info": info, "url": url}))
         except BaseException as error:
             LOGGER.exception("Video bilgisi alınamadı.")

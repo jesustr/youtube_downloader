@@ -115,6 +115,65 @@ class FFmpegRunner:
         command.append(str(destination))
         self._run(command, duration, "Kesiliyor", progress_callback)
 
+    def cut_section(
+        self,
+        video_source: Path | None,
+        audio_source: Path,
+        destination: Path,
+        start_seconds: int,
+        end_seconds: int,
+        mode: str,
+        progress_callback: ProgressCallback,
+    ) -> None:
+        """Kısmi indirilmiş akışlardan (özgün zaman damgalarıyla) aralığı keser.
+
+        Kısmi dosyalar videonun gerçek zaman damgalarını taşır; bu yüzden
+        ``-seek_timestamp 1`` ile mutlak zamana gidilir ve ses/görüntü aynı
+        noktadan başlatılır. ``video_source`` yoksa çıktı MP3 olur.
+        """
+        duration = end_seconds - start_seconds
+        if duration <= 0:
+            raise ValueError("Kesim süresi sıfırdan büyük olmalıdır.")
+
+        command = [str(self.ffmpeg_path), "-hide_banner", "-loglevel", "error", "-y"]
+        sources = [audio_source] if video_source is None else [video_source, audio_source]
+        for source in sources:
+            command.extend(
+                ["-seek_timestamp", "1", "-ss", str(start_seconds), "-i", str(source)]
+            )
+        command.extend(["-t", str(duration)])
+
+        if video_source is None:
+            command.extend(["-vn", "-c:a", "libmp3lame", "-q:a", "2"])
+        else:
+            command.extend(["-map", "0:v:0", "-map", "1:a:0"])
+            if mode == "fast":
+                command.extend(
+                    ["-c", "copy", "-avoid_negative_ts", "make_zero", "-movflags", "+faststart"]
+                )
+            else:
+                command.extend(
+                    [
+                        "-c:v",
+                        "libx264",
+                        "-preset",
+                        "veryfast",
+                        "-crf",
+                        "20",
+                        "-pix_fmt",
+                        "yuv420p",
+                        "-c:a",
+                        "aac",
+                        "-b:a",
+                        "192k",
+                        "-movflags",
+                        "+faststart",
+                    ]
+                )
+
+        command.append(str(destination))
+        self._run(command, duration, "Kesiliyor", progress_callback)
+
     def merge(
         self,
         video_source: Path,
