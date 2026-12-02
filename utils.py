@@ -221,6 +221,11 @@ def friendly_error(error: BaseException) -> str:
             "istemciyle çerez kullanmadan yeniden denenecek şekilde güncellendi; "
             "uygulamayı kapatıp run.bat ile tekrar açın."
         )
+    if isinstance(error, TimeoutError) or "zaman aşımı" in lowered or "getaddrinfo" in lowered or "11001" in lowered:
+        return (
+            "YouTube adresine ulaşılamadı. İnternet bağlantısını, VPN'i ve DNS "
+            "ayarlarını kontrol edin; ardından tekrar deneyin."
+        )
     if "unable to download webpage" in lowered or "network" in lowered or "timed out" in lowered:
         return "İnternet bağlantısı kurulamadı. Bağlantınızı kontrol edin."
     if "video unavailable" in lowered or "not found" in lowered:

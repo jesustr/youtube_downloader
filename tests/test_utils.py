@@ -61,6 +61,12 @@ class FriendlyErrorTests(unittest.TestCase):
         message = friendly_error(RuntimeError("The page needs to be reloaded."))
         self.assertIn("cookies.txt", message)
 
+    def test_dns_timeout_has_actionable_message(self) -> None:
+        message = friendly_error(TimeoutError("YouTube isteği zaman aşımına uğradı."))
+        self.assertIn("YouTube", message)
+        message = friendly_error(RuntimeError("[Errno 11001] getaddrinfo failed"))
+        self.assertIn("DNS", message)
+
 
 class CookieFileTests(unittest.TestCase):
     def test_rejects_third_party_only_cookie_export(self) -> None:
